@@ -1,0 +1,126 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.11"
+
+jobs:
+  lint:
+    name: Lint and type-check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install
+        run: |
+          uv venv
+          uv pip install -e ".[dev]"
+
+      - name: Ruff
+        run: |
+          .venv/bin/ruff check --output-format=github .
+          .venv/bin/ruff format --check .
+
+      - name: Mypy
+        run: .venv/bin/mypy
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: gos
+          POSTGRES_PASSWORD: gos
+          POSTGRES_DB: gos
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gos -d gos"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      # Makes the `requires_db` tests run rather than skip — the migration
+      # checks are the reason this job provisions a database at all.
+      GOS_TEST_DATABASE_URL: postgresql+asyncpg://gos:gos@localhost:5432/gos
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install
+        run: |
+          uv venv
+          uv pip install -e ".[dev]"
+
+      - name: Test
+        run: .venv/bin/pytest --cov=gos --cov-report=term-missing --cov-report=xml
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.xml
+          if-no-files-found: ignore
+
+  migrations:
+    name: Migrations match models
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: gos
+          POSTGRES_PASSWORD: gos
+          POSTGRES_DB: gos
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gos -d gos"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      GOS_DATABASE__URL: postgresql+asyncpg://gos:gos@localhost:5432/gos
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install
+        run: |
+          uv venv
+          uv pip install -e ".[dev]"
+
+      - name: Apply migrations
+        run: .venv/bin/alembic upgrade head
+
+      - name: Fail if a model change has no migration
+        # `alembic check` exits non-zero when autogenerate would produce
+        # operations — i.e. someone edited a model and forgot the migration.
+        run: .venv/bin/alembic check

@@ -1,0 +1,133 @@
+# Roadmap
+
+The product is a Digital Twin and Decision Intelligence platform. The kernel is
+what makes that product buildable without rewriting it every time the domain
+changes.
+
+The order below is not arbitrary. Each phase is a prerequisite for the next in a
+specific way: you cannot enforce permissions without identity; you cannot define
+entities dynamically without permissions to attach to them; you cannot generate
+a UI without entities to render; you cannot run a workflow without a UI or API
+to trigger it; you cannot let an AI agent act safely without every one of those
+already enforcing the rules it will be routed through.
+
+---
+
+## Phase 0 — Kernel foundation ✅
+
+*What exists once the platform runs at all.*
+
+- Configuration, validated once, secrets typed as secrets
+- The error taxonomy and its single mapping onto HTTP
+- Ambient request/actor/tenant context
+- Structured logging with automatic context binding and credential redaction
+- The capability container and the module contract
+- Domain primitives: `Entity`, `AggregateRoot`, `ValueObject`, `DomainEvent`
+- `EventBus` contract plus the in-process implementation
+- `Cache`, `ObjectStorage`, `SecretStore`, `Repository`, `UnitOfWork` contracts
+- Persistence: engine, sessions, transactional unit of work with post-commit
+  event publication, `tenant_id` on every table from the first migration
+- Append-only event journal
+- HTTP surface: app factory, request-context middleware, problem+json errors,
+  liveness and readiness probes
+- Toolchain: ruff, mypy strict, pytest, Alembic, CI, ADRs
+
+**Delivered as:** the platform starts, answers `/health` and `/ready`, and every
+event that crosses the bus is journalled with its actor and correlation id.
+
+---
+
+## Phase 1 — Identity, tenancy, RBAC, audit
+
+*The first module, and the template every later module follows.*
+
+- `Tenant` and `User` aggregates; tenant resolution in the middleware
+- Authentication: credentials, sessions, JWT issuance and verification
+- The authenticated `Actor` replacing the anonymous one in the request context
+- Granular permissions (`project.read`, `plugin.install`) and role assignment
+- A `@requires(...)` dependency for routes, enforced against the actor
+- Audit records for security-sensitive actions, built on the event journal
+
+**Why first:** every subsequent capability needs an actor to attribute work to
+and a permission to check. Retrofitting authorization is how platforms end up
+with `if user.is_admin` scattered through them.
+
+---
+
+## Phase 2 — Metadata engine
+
+*Where the platform stops being an application.*
+
+- `EntityDefinition`, `FieldDefinition`, `RelationshipDefinition` as data
+- A metadata registry with validation, versioning and tenant scoping
+- Dynamic record storage and a generic CRUD API driven by those definitions
+- Per-entity and per-field permissions resolved from Phase 1
+- Metadata change events, so caches and UIs invalidate themselves
+
+**Why here:** this is the principle "configuration and platform definition
+belong to the data model, not the source code" becoming executable. Everything
+after it consumes metadata rather than hard-coded types.
+
+---
+
+## Phase 3 — Metadata-driven UI runtime
+
+- Page, layout, form, table, field, action and navigation definitions
+- A UI-definition API the frontend consumes at runtime
+- Client-side rendering of screens with no per-screen frontend code
+- Validation and visibility rules resolved from metadata and permissions
+
+---
+
+## Phase 4 — Workflow and rules engine
+
+- Workflow definitions as metadata; a durable execution engine
+- Event-triggered, schedule-triggered and manually-triggered processes
+- A rules engine for conditions, guards and derived values
+- Human tasks, approvals, timers, compensation
+
+---
+
+## Phase 5 — Integrations and the execution layer
+
+- The `Integration` contract: capabilities, config schema, auth, health, error
+  mapping, rate limits, timeouts, retries, circuit breaking
+- Provider adapters behind capability interfaces (`GitProvider`,
+  `NotificationProvider`, …)
+- A tool registry describing external software as a managed capability
+- `ExecutionEngine` with container-isolated execution: resource limits,
+  timeouts, no ambient access to host, network or secrets
+- Plugin lifecycle with capability-based, least-privilege permissions
+
+**Why this late:** executing third-party code safely requires the permission
+model, the audit trail and the event journal to already exist. Building it
+earlier means building it twice.
+
+---
+
+## Phase 6 — AI layer
+
+- `LlmProvider` contract with adapters; no vendor in business code
+- An agent runtime whose tools are the platform's own APIs
+- Agents authenticated as `Actor(kind="agent")`, authorized by the *same*
+  permission checks as humans, and audited through the same journal
+- Context assembly from metadata, records and knowledge sources
+
+**The load-bearing decision:** agents get no parallel authorization framework.
+An agent that cannot be given a permission cannot use a capability — which is
+only true because Phases 1 through 5 put every capability behind one check.
+
+---
+
+## Phase 7 — Digital twin and decision intelligence
+
+- The twin: a graph over the user's entities, resources, relationships and
+  activities, continuously updated from connected sources
+- Environment modelling: external signals, and the two-way influence between
+  the user and their surroundings
+- Goals, gap analysis, candidate paths, staged plans, dependencies and risks
+- Simulation of decisions and their projected consequences
+- Continuous re-planning as circumstances change
+
+This is the product. Phases 0–6 exist so that it can be expressed as metadata,
+workflows, integrations and agents rather than as another codebase.
