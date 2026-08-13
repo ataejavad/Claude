@@ -99,6 +99,17 @@ did not commit.
 An unbound capability raises `NotImplementedCapabilityError` when resolved,
 rather than failing obscurely later.
 
+## The only UI in Phase 0
+
+`/docs` — interactive Swagger UI generated from the code, served from assets
+vendored in `src/gos/api/static/` rather than a CDN, so it works in air-gapped
+and egress-restricted deployments. `/openapi.json` is the machine-readable
+contract behind it.
+
+There is no application UI. Principle 6 forbids hard-coded screens, so screens
+are generated from metadata — which means the metadata engine (Phase 2) has to
+exist before the UI runtime (Phase 3) has anything to render.
+
 ## Configuration
 
 Read from the environment with the `GOS_` prefix; nested settings use a double

@@ -51,9 +51,18 @@ uvicorn gos.main:app --reload
 
 Then:
 
-- API docs — <http://localhost:8000/docs>
+- **API docs — <http://localhost:8000/docs>** (interactive; the only UI in Phase 0)
+- OpenAPI schema — <http://localhost:8000/openapi.json>
 - Liveness — <http://localhost:8000/health>
 - Readiness — <http://localhost:8000/ready>
+
+There is no application UI yet, and that is deliberate: no screen is
+hard-coded, so screens cannot exist before the metadata engine that defines
+them. See [the roadmap](docs/architecture/roadmap.md) — metadata is Phase 2, the
+UI runtime that renders it is Phase 3.
+
+Swagger UI is served from assets vendored in `src/gos/api/static/`, so the docs
+work with no internet access.
 
 ### Common tasks
 

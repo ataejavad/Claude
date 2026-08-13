@@ -14,6 +14,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from gos import __version__
+from gos.api.docs import mount_docs
 from gos.api.errors import register_exception_handlers
 from gos.api.middleware import RequestContextMiddleware
 from gos.api.routers import health
@@ -22,6 +23,8 @@ from gos.kernel.config import Settings
 
 API_PREFIX = "/api/v1"
 """Every public route is versioned (Standard 20). v1 is additive-only from here."""
+
+OPENAPI_URL = "/openapi.json"
 
 
 def create_app(*, settings: Settings | None = None, platform: Platform | None = None) -> FastAPI:
@@ -50,9 +53,11 @@ def create_app(*, settings: Settings | None = None, platform: Platform | None = 
         ),
         lifespan=lifespan,
         root_path=settings.api.root_path,
-        docs_url="/docs" if settings.api.docs_enabled else None,
-        redoc_url="/redoc" if settings.api.docs_enabled else None,
-        openapi_url="/openapi.json" if settings.api.docs_enabled else None,
+        # The built-in docs routes are off: they load Swagger UI from a public
+        # CDN. `api/docs.py` serves an equivalent page from vendored assets.
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=OPENAPI_URL if settings.api.docs_enabled else None,
     )
 
     app.state.platform = platform
@@ -74,6 +79,9 @@ def create_app(*, settings: Settings | None = None, platform: Platform | None = 
     app.add_middleware(RequestContextMiddleware)
 
     register_exception_handlers(app)
+
+    if settings.api.docs_enabled:
+        mount_docs(app, openapi_url=OPENAPI_URL)
 
     # Probes stay off the versioned prefix: they are operational endpoints for
     # orchestrators, not part of the public API contract.
