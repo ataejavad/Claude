@@ -66,6 +66,42 @@ even the seeded "owner" role only works because it was granted permissions
 
 ---
 
+## Messaging — built ahead of schedule, on top of Phase 1 ✅
+
+*A user-facing capability, added because it was requested — not part of the
+phase sequence above, and not a prerequisite for anything after it.*
+
+Direct and group conversations, delivered in real time over WebSocket, with
+REST for everything else. `src/gos/modules/messaging/` follows the exact same
+layering identity established:
+
+- `Conversation` and `Message` as separate aggregates — a conversation with a
+  long history must not require loading every message just to check who is in
+  it or to post one more
+- Authorization is **membership**, not RBAC: whether you may read or post is
+  decided by whether you are a participant, enforced by the `Conversation`
+  aggregate itself — a chat feature modelled as granted permissions would mean
+  a tenant admin has to explicitly provision access to every conversation,
+  which is backwards for something this ordinary
+- `MessageSent` carries its recipient list in the event payload, so the
+  real-time push handler needs no database access at all
+- The WebSocket connection is receive-only for clients: every write goes
+  through REST (validated, authenticated, audited the same as everything
+  else), and the socket exists only to push what REST already committed
+
+**Delivered as:** `POST /api/v1/messaging/conversations/direct` and
+`/group`, `GET /conversations`, `POST`/`GET /conversations/{id}/messages`,
+participant management, and `GET /api/v1/messaging/ws` for real-time push —
+verified end-to-end against PostgreSQL, including a live WebSocket delivering
+a message across two connected clients.
+
+**The trade-off, not hidden:** the WebSocket connection manager is the one
+deliberately stateful piece in the whole platform (ADR-0008) — real-time
+delivery is single-process only until it sits behind a shared pub/sub layer,
+which is not needed before there is a second instance to need it.
+
+---
+
 ## Phase 2 — Metadata engine
 
 *Where the platform stops being an application.*

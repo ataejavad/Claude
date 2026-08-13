@@ -19,6 +19,7 @@ from gos.kernel.events.bus import EventBus, InProcessEventBus
 from gos.kernel.logging import configure_logging, get_logger
 from gos.kernel.modules import Module, ModuleRegistry
 from gos.modules.identity.module import IdentityModule
+from gos.modules.messaging.module import MessagingModule
 from gos.platform.db.session import Database
 from gos.platform.observability.event_log import EventLogRecorder
 
@@ -54,7 +55,7 @@ def default_modules() -> list[Module]:
     Each phase appends one entry here — the kernel itself never learns a
     module's internals, only its name and lifecycle.
     """
-    return [IdentityModule()]
+    return [IdentityModule(), MessagingModule()]
 
 
 class Platform:

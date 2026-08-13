@@ -126,6 +126,24 @@ role has no special-cased bypass, only a role that happens to hold every
 permission. Details and the trade-offs behind the token design are in
 [ADR-0007](../adr/0007-stateless-access-tokens-with-revocable-refresh.md).
 
+## The second module: messaging
+
+`src/gos/modules/messaging/` follows identity's layering exactly, and proves
+the template generalises: it reuses identity's `get_current_actor` for
+authentication (imported, not reimplemented) but makes its own authorization
+decision — membership in a `Conversation`, not an RBAC permission — because
+that is the correct shape for this capability, not because the template
+dictated it. `Conversation` owns that invariant itself, which is also what
+lets `MessageSent` carry its full recipient list in the event payload with no
+second query.
+
+Real-time delivery is the one deliberately stateful thing in the platform — a
+`ConnectionManager` holding live WebSocket connections in process memory,
+fed by an ordinary `EventBus` subscriber so it inherits ADR-0006's
+after-commit guarantee for free. It is single-process by construction; the
+cost of that, and what replacing it later looks like, is in
+[ADR-0008](../adr/0008-in-process-websocket-fan-out.md).
+
 ## Configuration
 
 Read from the environment with the `GOS_` prefix; nested settings use a double

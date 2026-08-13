@@ -25,6 +25,7 @@ behaviour is defined *on top of it*, through metadata, modules and adapters.
 |---|---|---|
 | **0** | Kernel foundation: config, errors, context, logging, DI, events, domain primitives, persistence, HTTP surface | **Done** |
 | **1** | Identity, tenancy, authentication, RBAC, audit | **Done** |
+| — | Messaging: direct/group conversations, real-time over WebSocket | **Done** *(built ahead of schedule, on top of Phase 1)* |
 | 2 | Metadata engine: entity/field/relationship definitions, dynamic records | Next |
 | 3 | Metadata-driven UI runtime | Planned |
 | 4 | Workflow and rules engine | Planned |
@@ -73,6 +74,9 @@ curl -X POST localhost:8000/api/v1/identity/tenants \
        "password":"correct horse battery","display_name":"Owner"}'
 ```
 
+...then start a conversation and connect to `/api/v1/messaging/ws?token=<access_token>`
+with any WebSocket client to see a message pushed the instant another user sends it.
+
 ### Common tasks
 
 ```bash
@@ -108,7 +112,8 @@ src/gos/
 │   └── observability/   # event journal
 ├── api/                 # HTTP presentation: app factory, middleware, error mapping
 ├── modules/             # business modules
-│   └── identity/        # tenants, users, roles, auth — domain/application/infrastructure/presentation
+│   ├── identity/        # tenants, users, roles, auth — domain/application/infrastructure/presentation
+│   └── messaging/       # conversations, messages, WebSocket push — same layering
 ├── bootstrap.py         # the composition root
 └── main.py              # ASGI entry point
 ```

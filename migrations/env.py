@@ -20,6 +20,7 @@ from gos.kernel.config import get_settings
 # Importing the models registers them on `Base.metadata`, which is what
 # autogenerate compares against. Each new module adds its import here.
 from gos.modules.identity.infrastructure import models as identity_models  # noqa: F401
+from gos.modules.messaging.infrastructure import models as messaging_models  # noqa: F401
 from gos.platform.db import models  # noqa: F401
 from gos.platform.db.base import Base, JsonB
 
