@@ -124,3 +124,9 @@ def wired_container() -> Container:
 def postgres_url() -> str | None:
     """The Postgres URL for `requires_db` tests, if the environment provides one."""
     return os.environ.get("GOS_TEST_DATABASE_URL")
+
+
+def matrix_url() -> str | None:
+    """The Synapse base URL for `requires_matrix` tests, if the environment
+    provides one."""
+    return os.environ.get("GOS_TEST_MATRIX_BASE_URL")

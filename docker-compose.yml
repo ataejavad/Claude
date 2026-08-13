@@ -32,5 +32,92 @@ services:
       timeout: 3s
       retries: 10
 
+  # --- Matrix-backed messaging (docs/adr/0009-replace-messaging-with-self-hosted-matrix.md) ---
+
+  matrix-postgres:
+    # Synapse's own database, kept separate from GOS's `postgres` service:
+    # Synapse requires C collation (POSTGRES_INITDB_ARGS below) and owns its
+    # schema independently of Alembic — mixing the two risks a real
+    # collation mismatch and an Alembic chain that can never account for
+    # tables it did not create.
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: synapse
+      POSTGRES_PASSWORD: synapse
+      POSTGRES_DB: synapse
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --lc-collate=C --lc-ctype=C"
+    volumes:
+      - matrix-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U synapse -d synapse"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  matrix-synapse-init:
+    # The official Synapse image drops privileges to uid/gid 991 before
+    # running (see its start.py), but a freshly created named volume is
+    # root-owned — this one-shot container fixes ownership once so
+    # matrix-synapse can write its generated signing key and media store.
+    image: busybox:latest
+    command: ["chown", "-R", "991:991", "/data/keys", "/data/media_store"]
+    volumes:
+      - matrix-signing-key:/data/keys
+      - matrix-media:/data/media_store
+    restart: "no"
+
+  matrix-synapse:
+    image: matrixdotorg/synapse:latest
+    depends_on:
+      matrix-postgres:
+        condition: service_healthy
+      matrix-synapse-init:
+        condition: service_completed_successfully
+    command:
+      - "run"
+      - "-c"
+      - "/data/homeserver.yaml"
+      - "-c"
+      - "/data/secrets.yaml"
+    volumes:
+      - ./infra/matrix/homeserver.yaml:/data/homeserver.yaml:ro
+      - ./infra/matrix/secrets.yaml:/data/secrets.yaml:ro
+      - ./infra/matrix/log.config:/data/log.config:ro
+      - matrix-signing-key:/data/keys
+      - matrix-media:/data/media_store
+    ports:
+      - "8008:8008"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8008/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  coturn:
+    # TURN credentials are vended automatically by Synapse's own
+    # /_matrix/client/v3/voip/turnServer endpoint (turn_uris/turn_shared_secret
+    # in homeserver.yaml + secrets.yaml) — matrix-js-sdk's MatrixCall consumes
+    # them with no GOS backend code involved. GOS_TURN_SHARED_SECRET here
+    # must match secrets.yaml's turn_shared_secret exactly (two separate
+    # mechanisms, one shared value — see secrets.yaml.example).
+    image: coturn/coturn:latest
+    command:
+      - "-n"
+      - "--log-file=stdout"
+      - "--listening-port=3478"
+      - "--min-port=49160"
+      - "--max-port=49200"
+      - "--use-auth-secret"
+      - "--static-auth-secret=${GOS_TURN_SHARED_SECRET:-dev-only-insecure-turn-secret}"
+      - "--realm=gos.local"
+      - "--no-tls"  # dev only — production coturn needs a real cert on 5349
+    ports:
+      - "3478:3478/udp"
+      - "3478:3478/tcp"
+      - "49160-49200:49160-49200/udp"
+
 volumes:
   postgres-data:
+  matrix-postgres-data:
+  matrix-signing-key:
+  matrix-media:

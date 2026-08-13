@@ -1,6 +1,6 @@
 # 0008 — Real-time delivery via an in-process WebSocket connection manager
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-0009](0009-replace-messaging-with-self-hosted-matrix.md)
 **Date:** 2026-08-13
 
 ## Context

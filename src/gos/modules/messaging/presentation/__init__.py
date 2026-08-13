@@ -1,1 +1,2 @@
-"""HTTP and WebSocket surface for messaging."""
+"""HTTP surface for messaging: one route, bridging a GOS session into a
+Matrix one."""

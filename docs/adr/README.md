@@ -40,4 +40,5 @@ both ways. The history is the point.
 | [0005](0005-multi-tenancy-at-the-data-model.md) | Design for multi-tenancy at the data model, not the feature set | Accepted |
 | [0006](0006-publish-events-after-commit.md) | Publish domain events after the transaction commits | Accepted |
 | [0007](0007-stateless-access-tokens-with-revocable-refresh.md) | Stateless access tokens, revocable refresh tokens | Accepted |
-| [0008](0008-in-process-websocket-fan-out.md) | Real-time delivery via an in-process WebSocket connection manager | Accepted |
+| [0008](0008-in-process-websocket-fan-out.md) | Real-time delivery via an in-process WebSocket connection manager | Superseded by 0009 |
+| [0009](0009-replace-messaging-with-self-hosted-matrix.md) | Replace custom messaging with a self-hosted Matrix homeserver | Accepted |

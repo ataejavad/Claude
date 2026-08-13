@@ -128,21 +128,25 @@ permission. Details and the trade-offs behind the token design are in
 
 ## The second module: messaging
 
-`src/gos/modules/messaging/` follows identity's layering exactly, and proves
-the template generalises: it reuses identity's `get_current_actor` for
-authentication (imported, not reimplemented) but makes its own authorization
-decision — membership in a `Conversation`, not an RBAC permission — because
-that is the correct shape for this capability, not because the template
-dictated it. `Conversation` owns that invariant itself, which is also what
-lets `MessageSent` carry its full recipient list in the event payload with no
-second query.
+`src/gos/modules/messaging/` reuses identity's `get_current_actor` for
+authentication (imported, not reimplemented) exactly like every other module,
+but it owns no domain model and no database of its own
+([ADR-0009](../adr/0009-replace-messaging-with-self-hosted-matrix.md)).
+Its one route, `POST /messaging/session`, bridges an authenticated GOS actor
+into a session on a self-hosted Matrix homeserver (Synapse): a shadow Matrix
+account is provisioned — localpart deterministically derived from the GOS
+user's UUID, never their email — and a fresh access token minted via
+Synapse's admin API, both reached through `HttpxMatrixAdminClient`
+(Standard 3: every external system through an adapter). Rooms, message
+history, typing, presence, and voice/video calls happen directly between the
+frontend (`matrix-js-sdk`) and Synapse from there — the GOS backend is not
+involved in another single messaging request for the session's lifetime.
 
-Real-time delivery is the one deliberately stateful thing in the platform — a
-`ConnectionManager` holding live WebSocket connections in process memory,
-fed by an ordinary `EventBus` subscriber so it inherits ADR-0006's
-after-commit guarantee for free. It is single-process by construction; the
-cost of that, and what replacing it later looks like, is in
-[ADR-0008](../adr/0008-in-process-websocket-fan-out.md).
+An earlier, fully custom implementation — a GOS-owned `Conversation`/
+`Message` domain with an in-process WebSocket fan-out — is documented, single-
+process limitation and all, in
+[ADR-0008](../adr/0008-in-process-websocket-fan-out.md), which ADR-0009
+superseded rather than merely extended.
 
 ## Configuration
 

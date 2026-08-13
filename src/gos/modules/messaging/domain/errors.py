@@ -1,45 +1,19 @@
-"""Messaging-specific errors, subclassing the kernel's taxonomy.
-
-`ConversationNotFoundError` deliberately covers two different situations — a
-conversation that does not exist, and one that exists but the caller is not a
-participant of. Standard 29's non-disclosure principle, applied the same way
-the identity module applies it to logins: a caller who is not a participant
-should not be able to distinguish "wrong id" from "not your conversation" by
-watching for a 404 versus a 403.
-"""
+"""Messaging-specific errors, subclassing the kernel's taxonomy."""
 
 from __future__ import annotations
 
-from gos.kernel.errors import DomainRuleError, NotFoundError
+from gos.kernel.errors import ExternalServiceError
 
 
-class ConversationNotFoundError(NotFoundError):
-    code = "conversation_not_found"
+class MatrixProvisioningError(ExternalServiceError):
+    """Synapse was unreachable, timed out, or answered unusably while
+    provisioning or authenticating a Matrix session for the caller.
 
-
-class NotAParticipantError(DomainRuleError):
-    """Defense in depth inside the aggregate itself.
-
-    The use case is expected to have already turned "not a participant" into
-    a `ConversationNotFoundError` before ever calling
-    `Conversation.post_message` — this exists so the invariant holds even if
-    a future caller reaches the aggregate some other way.
+    Maps to 502 (`ExternalServiceError`'s status) — messaging becomes
+    unavailable, not the platform (Standard 32). The real cause is logged by
+    the API error handler; this error's own message stays generic, since
+    anything more specific would be a Synapse implementation detail leaking
+    through a public API (Standard 11).
     """
 
-    code = "not_a_participant"
-
-
-class EmptyMessageError(DomainRuleError):
-    code = "empty_message"
-
-
-class InvalidGroupMembershipError(DomainRuleError):
-    code = "invalid_group_membership"
-
-
-class CannotManageDirectConversationError(DomainRuleError):
-    """Direct conversations have fixed, immutable membership — the two
-    participants are set at creation and there is no operation that changes
-    them, unlike a group's."""
-
-    code = "cannot_manage_direct_conversation"
+    code = "matrix_provisioning_failed"

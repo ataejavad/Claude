@@ -17,6 +17,7 @@ build/
 !.env.example
 *.pem
 *.key
+infra/matrix/secrets.yaml
 
 .idea/
 .vscode/

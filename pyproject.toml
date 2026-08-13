@@ -19,6 +19,10 @@ dependencies = [
     "orjson>=3.10",
     "pyjwt>=2.9",
     "argon2-cffi>=23.1",
+    # Messaging's Synapse admin client (ADR-0009) — a real production call,
+    # not just FastAPI's TestClient transport, which is why this moved out
+    # of dev-only.
+    "httpx>=0.28",
 ]
 
 [project.optional-dependencies]
@@ -26,7 +30,6 @@ dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
     "pytest-cov>=6.0",
-    "httpx>=0.28",
     "aiosqlite>=0.20",
     "ruff>=0.8",
     "mypy>=1.13",
@@ -49,6 +52,7 @@ asyncio_mode = "auto"
 addopts = "-q --strict-markers"
 markers = [
     "requires_db: test needs a reachable database (skipped when unavailable)",
+    "requires_matrix: test needs a reachable Synapse homeserver (skipped when unavailable)",
 ]
 
 [tool.ruff]

@@ -1,0 +1,71 @@
+# Synapse homeserver configuration for GOS Platform Kernel's self-hosted
+# Matrix deployment (docs/adr/0009-replace-messaging-with-self-hosted-matrix.md).
+#
+# Loaded together with secrets.yaml (a sibling, gitignored file — see
+# secrets.yaml.example) by passing both to the container as separate -c
+# arguments; Synapse merges multiple config files, later ones overriding
+# earlier keys for anything they redefine. Verify this merge behavior
+# against the deployed Synapse image version — see docker-compose.yml's
+# matrix-synapse service command.
+#
+# No secret lives in this file. Ever (Standard 28).
+
+server_name: "gos.local"
+pid_file: /data/homeserver.pid
+public_baseurl: "http://localhost:8008/"
+
+listeners:
+  - port: 8008
+    tls: false
+    type: http
+    x_forwarded: true
+    bind_addresses: ["0.0.0.0"]
+    resources:
+      - names: [client, federation]
+        compress: false
+
+database:
+  name: psycopg2
+  args:
+    user: synapse
+    password: synapse
+    database: synapse
+    host: matrix-postgres
+    port: 5432
+    cp_min: 5
+    cp_max: 10
+
+signing_key_path: "/data/keys/homeserver.signing.key"
+log_config: "/data/log.config"
+media_store_path: "/data/media_store"
+
+report_stats: false
+
+# No open sign-up: accounts exist only via the shared-secret admin
+# registration flow the messaging module drives (infra/matrix/bootstrap-admin.sh
+# for the one-time server-admin account; HttpxMatrixAdminClient for shadow
+# per-user accounts). See ADR-0009 "Identity bridging."
+enable_registration: false
+registration_requires_token: false
+
+# Voice/video calling: Synapse hands out time-limited TURN credentials from
+# these settings via /_matrix/client/v3/voip/turnServer — matrix-js-sdk's
+# MatrixCall consumes them automatically. turn_shared_secret itself is in
+# secrets.yaml, and must match coturn's --static-auth-secret exactly (see
+# docker-compose.yml).
+turn_uris:
+  - "turn:coturn:3478?transport=udp"
+  - "turn:coturn:3478?transport=tcp"
+turn_user_lifetime: 3600000
+turn_allow_guests: false
+
+# Multi-tenancy is enforced at the GOS application layer, not by Synapse —
+# see ADR-0009's "What we accept." These settings close off the parts of
+# Matrix that would otherwise let a stranger discover or reach a user
+# outside the GOS frontend's own tenant-scoped resolution path.
+user_directory:
+  enabled: false
+  search_all_users: false
+allow_public_rooms_without_auth: false
+allow_public_rooms_over_federation: false
+federation_domain_whitelist: []

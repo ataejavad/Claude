@@ -71,34 +71,36 @@ even the seeded "owner" role only works because it was granted permissions
 *A user-facing capability, added because it was requested — not part of the
 phase sequence above, and not a prerequisite for anything after it.*
 
-Direct and group conversations, delivered in real time over WebSocket, with
-REST for everything else. `src/gos/modules/messaging/` follows the exact same
-layering identity established:
+Direct and group conversations, plus voice and video calling, backed by a
+self-hosted Matrix homeserver (Synapse) rather than a GOS-owned domain model
+([ADR-0009](../adr/0009-replace-messaging-with-self-hosted-matrix.md), which
+superseded an earlier from-scratch implementation documented in
+[ADR-0008](../adr/0008-in-process-websocket-fan-out.md)).
+`src/gos/modules/messaging/` owns no data of its own now — its entire
+responsibility is bridging an authenticated GOS actor into a Matrix session:
 
-- `Conversation` and `Message` as separate aggregates — a conversation with a
-  long history must not require loading every message just to check who is in
-  it or to post one more
-- Authorization is **membership**, not RBAC: whether you may read or post is
-  decided by whether you are a participant, enforced by the `Conversation`
-  aggregate itself — a chat feature modelled as granted permissions would mean
-  a tenant admin has to explicitly provision access to every conversation,
-  which is backwards for something this ordinary
-- `MessageSent` carries its recipient list in the event payload, so the
-  real-time push handler needs no database access at all
-- The WebSocket connection is receive-only for clients: every write goes
-  through REST (validated, authenticated, audited the same as everything
-  else), and the socket exists only to push what REST already committed
+- A Matrix account is provisioned per GOS user, its localpart deterministically
+  derived from the user's UUID (`domain/matrix_identity.py`) rather than
+  anything guessable from another tenant
+- `POST /messaging/session` is the module's one route: it provisions (if
+  needed) and hands back a Matrix access token, minted via Synapse's admin
+  APIs — no Matrix password ever exists for a GOS user
+- Everything else — rooms, message history, typing, presence, and
+  voice/video calls — happens directly between the frontend (`matrix-js-sdk`)
+  and Synapse, with no further GOS backend involvement
+- Multi-tenancy is enforced at the application layer, not by Synapse: the
+  frontend only ever resolves conversation counterparties through GOS's own
+  tenant-scoped `/identity/users`, never a Matrix directory search
 
-**Delivered as:** `POST /api/v1/messaging/conversations/direct` and
-`/group`, `GET /conversations`, `POST`/`GET /conversations/{id}/messages`,
-participant management, and `GET /api/v1/messaging/ws` for real-time push —
-verified end-to-end against PostgreSQL, including a live WebSocket delivering
-a message across two connected clients.
-
-**The trade-off, not hidden:** the WebSocket connection manager is the one
-deliberately stateful piece in the whole platform (ADR-0008) — real-time
-delivery is single-process only until it sits behind a shared pub/sub layer,
-which is not needed before there is a second instance to need it.
+**Delivered as:** `POST /api/v1/messaging/session`, a self-hosted Synapse
+(`matrix-synapse` in `docker-compose.yml`, its own dedicated Postgres) and a
+`coturn` TURN server for WebRTC calling — verified end-to-end against the
+real stack, not mocked: two GOS users provisioned into real Matrix accounts,
+a direct-message thread deduplicated across repeated "start DM" clicks
+(Matrix has no built-in equivalent to the old backend's `find_direct`),
+live message delivery in both directions with no page reload, and a
+TURN-relayed voice call that reaches `Connected` and tears down cleanly on
+hang-up.
 
 ---
 

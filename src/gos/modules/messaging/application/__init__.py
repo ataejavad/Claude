@@ -1,1 +1,1 @@
-"""Use cases: coordination of conversations, messages and transactions."""
+"""Use cases: bridging a GOS actor into a Matrix session."""

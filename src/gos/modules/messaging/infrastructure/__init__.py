@@ -1,2 +1,2 @@
-"""Implementations of the messaging module's interfaces: SQLAlchemy and the
-in-process WebSocket connection manager."""
+"""Implementations of the messaging module's interfaces: the Synapse admin
+API client and this module's own settings."""
