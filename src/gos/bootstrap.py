@@ -18,6 +18,7 @@ from gos.kernel.container import Container
 from gos.kernel.events.bus import EventBus, InProcessEventBus
 from gos.kernel.logging import configure_logging, get_logger
 from gos.kernel.modules import Module, ModuleRegistry
+from gos.modules.identity.module import IdentityModule
 from gos.platform.db.session import Database
 from gos.platform.observability.event_log import EventLogRecorder
 
@@ -50,11 +51,10 @@ def build_container(settings: Settings | None = None) -> Container:
 def default_modules() -> list[Module]:
     """The modules this deployment runs.
 
-    Empty while the kernel is the whole platform. Phase 1 adds `identity`, and
-    each later phase appends one entry here — the kernel itself never learns
-    their names.
+    Each phase appends one entry here — the kernel itself never learns a
+    module's internals, only its name and lifecycle.
     """
-    return []
+    return [IdentityModule()]
 
 
 class Platform:

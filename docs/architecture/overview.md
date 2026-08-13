@@ -92,14 +92,14 @@ did not commit.
 | Time | `Clock` | `SystemClock` (`FrozenClock` in tests) |
 | Events | `EventBus` | `InProcessEventBus` (ADR-0004) |
 | Persistence | `UnitOfWork`, `Repository` | SQLAlchemy + PostgreSQL |
-| Caching | `Cache` | *unbound — Phase 1* |
+| Caching | `Cache` | *unbound* |
 | Object storage | `ObjectStorage` | *unbound* |
 | Secrets | `SecretStore` | *unbound* |
 
 An unbound capability raises `NotImplementedCapabilityError` when resolved,
 rather than failing obscurely later.
 
-## The only UI in Phase 0
+## The only UI so far
 
 `/docs` — interactive Swagger UI generated from the code, served from assets
 vendored in `src/gos/api/static/` rather than a CDN, so it works in air-gapped
@@ -109,6 +109,22 @@ contract behind it.
 There is no application UI. Principle 6 forbids hard-coded screens, so screens
 are generated from metadata — which means the metadata engine (Phase 2) has to
 exist before the UI runtime (Phase 3) has anything to render.
+
+## The first module: identity
+
+`src/gos/modules/identity/` is the template every later module follows —
+`domain/` → `application/` → `infrastructure/` → `presentation/`, wired by its
+own `module.py`, added to `bootstrap.default_modules()`, and never imported by
+the kernel. It puts a real, authenticated `Actor` into the request context
+(`presentation/dependencies.py::get_current_actor`), replacing the anonymous
+one `RequestContextMiddleware` establishes by default — everything downstream
+already read the actor from the context, so nothing else had to change.
+
+Authorization stays exactly on the rails Standard 27 sets: `Actor.has_permission`
+checks a granted permission set, never a role name — even the seeded "owner"
+role has no special-cased bypass, only a role that happens to hold every
+permission. Details and the trade-offs behind the token design are in
+[ADR-0007](../adr/0007-stateless-access-tokens-with-revocable-refresh.md).
 
 ## Configuration
 
@@ -135,8 +151,8 @@ Each of these is a decision, not an omission:
 
 - **A message broker** — nothing to decouple across a network yet (ADR-0004)
 - **Distributed tracing** — one process, one stack trace
-- **Tenant isolation** — the column exists; enforcement is Phase 1 (ADR-0005)
-- **Authentication** — the actor is anonymous until Phase 1
+- **Full tenant isolation** — rows carry `tenant_id` and every identity query
+  is scoped by it, but there is no row-level security or per-tenant
+  infrastructure yet (ADR-0005)
 - **A separate AI authorization framework** — agents will be routed through the
-  same permission checks as everyone else, which is why those have to exist
-  first
+  same permission checks identity already enforces for everyone else

@@ -24,8 +24,8 @@ behaviour is defined *on top of it*, through metadata, modules and adapters.
 | Phase | Scope | State |
 |---|---|---|
 | **0** | Kernel foundation: config, errors, context, logging, DI, events, domain primitives, persistence, HTTP surface | **Done** |
-| 1 | Identity, tenancy, authentication, RBAC, audit | Next |
-| 2 | Metadata engine: entity/field/relationship definitions, dynamic records | Planned |
+| **1** | Identity, tenancy, authentication, RBAC, audit | **Done** |
+| 2 | Metadata engine: entity/field/relationship definitions, dynamic records | Next |
 | 3 | Metadata-driven UI runtime | Planned |
 | 4 | Workflow and rules engine | Planned |
 | 5 | Integration adapters and the sandboxed execution layer | Planned |
@@ -51,7 +51,7 @@ uvicorn gos.main:app --reload
 
 Then:
 
-- **API docs — <http://localhost:8000/docs>** (interactive; the only UI in Phase 0)
+- **API docs — <http://localhost:8000/docs>** (interactive; the only UI so far)
 - OpenAPI schema — <http://localhost:8000/openapi.json>
 - Liveness — <http://localhost:8000/health>
 - Readiness — <http://localhost:8000/ready>
@@ -63,6 +63,15 @@ UI runtime that renders it is Phase 3.
 
 Swagger UI is served from assets vendored in `src/gos/api/static/`, so the docs
 work with no internet access.
+
+Try the platform itself — sign up a tenant and use the token it returns:
+
+```bash
+curl -X POST localhost:8000/api/v1/identity/tenants \
+  -H 'Content-Type: application/json' \
+  -d '{"tenant_name":"Acme Inc","tenant_slug":"acme","email":"owner@acme.io",
+       "password":"correct horse battery","display_name":"Owner"}'
+```
 
 ### Common tasks
 
@@ -98,7 +107,8 @@ src/gos/
 │   ├── db/              # SQLAlchemy base, session, unit of work, kernel tables
 │   └── observability/   # event journal
 ├── api/                 # HTTP presentation: app factory, middleware, error mapping
-├── modules/             # business modules (empty until Phase 1)
+├── modules/             # business modules
+│   └── identity/        # tenants, users, roles, auth — domain/application/infrastructure/presentation
 ├── bootstrap.py         # the composition root
 └── main.py              # ASGI entry point
 ```

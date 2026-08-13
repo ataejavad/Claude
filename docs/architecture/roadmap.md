@@ -37,20 +37,32 @@ event that crosses the bus is journalled with its actor and correlation id.
 
 ---
 
-## Phase 1 — Identity, tenancy, RBAC, audit
+## Phase 1 — Identity, tenancy, RBAC, audit ✅
 
 *The first module, and the template every later module follows.*
 
-- `Tenant` and `User` aggregates; tenant resolution in the middleware
-- Authentication: credentials, sessions, JWT issuance and verification
+- `Tenant`, `User` and `Role` aggregates, each an independent aggregate
+  referencing the others only by id
+- Sign-up (tenant + owner user + owner role, one transaction), login, refresh
+  rotation, logout — argon2id hashing, JWT access tokens, hashed opaque
+  refresh tokens
 - The authenticated `Actor` replacing the anonymous one in the request context
-- Granular permissions (`project.read`, `plugin.install`) and role assignment
-- A `@requires(...)` dependency for routes, enforced against the actor
-- Audit records for security-sensitive actions, built on the event journal
+  (`presentation/dependencies.py::get_current_actor`)
+- Granular permissions (`user.read`, `role.manage`, …) validated by shape, not
+  a closed catalog; a `requires(permission)` dependency enforces them per route
+- Audit for free: every identity event (`identity.user_registered`,
+  `identity.user_authentication_failed`, `identity.role_assigned`, …) lands in
+  the platform event journal automatically, with no separate audit code
+
+**Delivered as:** `POST /api/v1/identity/tenants` through
+`POST /api/v1/identity/users/{id}/roles` — sign-up, login, refresh, logout,
+user and role management, all tenant-isolated and permission-checked.
 
 **Why first:** every subsequent capability needs an actor to attribute work to
 and a permission to check. Retrofitting authorization is how platforms end up
-with `if user.is_admin` scattered through them.
+with `if user.is_admin` scattered through them. This module never has one —
+even the seeded "owner" role only works because it was granted permissions
+(`test_owner_permission_check_is_never_a_role_name_bypass` asserts it).
 
 ---
 

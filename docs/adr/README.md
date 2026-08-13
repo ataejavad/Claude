@@ -39,3 +39,4 @@ both ways. The history is the point.
 | [0004](0004-in-process-event-bus.md) | Ship an in-process event bus behind a contract | Accepted |
 | [0005](0005-multi-tenancy-at-the-data-model.md) | Design for multi-tenancy at the data model, not the feature set | Accepted |
 | [0006](0006-publish-events-after-commit.md) | Publish domain events after the transaction commits | Accepted |
+| [0007](0007-stateless-access-tokens-with-revocable-refresh.md) | Stateless access tokens, revocable refresh tokens | Accepted |
